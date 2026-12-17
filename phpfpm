@@ -3,11 +3,11 @@ FROM alpine:latest AS base
 COPY --from=lib /opt/ /opt/
 ARG TARGETARCH
 
-RUN apk add --no-cache build-base autoconf libxml2-dev libpng-dev openssl-dev sqlite-dev oniguruma-dev libzip-dev linux-headers icu-dev icu-data-full
+RUN apk add --no-cache build-base autoconf libxml2-dev libpng-dev oniguruma-dev libzip-dev
 
 WORKDIR /app/php
 
-RUN export PKG_CONFIG_PATH=/opt/curlssl3/lib/pkgconfig && wget -qO- https://www.php.net/distributions/php-8.5.13.tar.gz | tar xz --strip-components=1 &&\
+RUN wget -qO- https://www.php.net/distributions/php-8.6.1.tar.gz | tar xz --strip-components=1 &&\
 	./configure\
 		--enable-fpm\
 		--disable-cgi\
@@ -23,18 +23,10 @@ RUN export PKG_CONFIG_PATH=/opt/curlssl3/lib/pkgconfig && wget -qO- https://www.
 		--enable-tokenizer\
 		--enable-xml\
 		--enable-mbstring\
-		--enable-sockets\
 		--enable-gd\
-		--enable-intl\
-		--enable-exif\
 		--with-mysqli=mysqlnd\
-		--with-pdo-mysql\
 		--with-zip\
-		--with-openssl\
-		--with-zlib\
-		--with-iconv\
-		--with-pgsql=/opt/libpq\
-		--with-curl&&\
+		--with-pgsql=/opt/libpq&&\
 	make -j$(nproc) && make install
 
 RUN strip /usr/local/sbin/php-fpm /usr/local/bin/php &&\
@@ -49,23 +41,18 @@ RUN strip /usr/local/sbin/php-fpm /usr/local/bin/php &&\
 RUN if [ "$TARGETARCH" = "arm64" ]; then FLAG="aarch64"; else FLAG="x86_64"; fi && mkdir /app/libs/ && cp /lib/ld-musl-$FLAG.so.1 /app/libs/ && strip /app/libs/ld-musl-$FLAG.so.1
 
 RUN cp /usr/lib/libxml2.so.2 /usr/lib/libz.so.1 /usr/lib/libonig.so.5 /usr/lib/libcrypto.so.3 /usr/lib/liblzma.so.5 /usr/lib/libzstd.so.1 /usr/lib/libzip.so.5 /usr/lib/libbz2.so.1\
-	/usr/lib/libstdc++.so.6 /usr/lib/libssl.so.3 /usr/lib/libpng16.so.16 /usr/lib/libicuio.so.78 /usr/lib/libicui18n.so.78 /usr/lib/libicuuc.so.78 /usr/lib/libgcc_s.so.1 /usr/lib/libicudata.so.78\
+	/usr/lib/libpng16.so.16\
 	/app/libs/
 
 FROM busybox:musl
 
 COPY --from=base /app/libs/ /lib/
-COPY --from=lib /opt/curlssl3/lib/libcurl.so.4 /opt/curlssl3/lib/libcurl.so.4
 COPY --from=lib /opt/libpq/lib/libpq.so.5 /opt/libpq/lib/libpq.so.5
 
-COPY --from=base /usr/local/bin/php /usr/local/bin/php
 COPY --from=base /usr/local/sbin/php-fpm /usr/local/sbin/php-fpm
 COPY --from=base /usr/local/etc/ /usr/local/etc/
 
-ADD --chmod=a+rX https://curl.se/ca/cacert.pem /etc/ssl/cert.pem
-
 RUN adduser -Du 1000 phpfpm
-RUN mkdir /.composer/ && chown -R 1000:1000 /.composer/
 USER phpfpm
 
 CMD ["php-fpm","-F","-O"]
