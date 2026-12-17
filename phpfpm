@@ -3,7 +3,7 @@ FROM alpine:latest AS base
 COPY --from=lib /opt/ /opt/
 ARG TARGETARCH
 
-RUN apk add --no-cache build-base autoconf libxml2-dev libpng-dev oniguruma-dev libzip-dev
+RUN apk add --no-cache build-base autoconf libxml2-dev libpng-dev oniguruma-dev libzip-dev linux-headers
 
 WORKDIR /app/php
 
